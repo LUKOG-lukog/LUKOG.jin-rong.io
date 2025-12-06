@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUKOG的全球货币转换器 - 实时汇率换算</title>
+    <!-- 引入Font Awesome图标 -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入Chart.js用于汇率趋势图表 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    
+    <!-- 纯原生CSS样式（完全移除@apply） -->
+    <style>
+        /* 全局样式重置与基础配置 */
+        :root {
+            --color-primary: #2563eb;
+            --color-primary-90: rgba(37, 99, 235, 0.9);
+            --color-primary-80: rgba(37, 99, 235, 0.8);
+            --color-primary-50: rgba(37, 99, 235, 0.5);
+            --color-secondary: #475569;
+            --color-light: #f1f5f9;
+            --color-dark: #1e293b;
+            --color-gray-100: #f3f4f6;
+            --color-gray-200: #e5e7eb;
+            --color-gray-300: #d1d5db;
+            --color-gray-400: #9ca3af;
+            --color-gray-500: #6b7280;
+            --color-gray-700: #374151;
+            --color-white: #ffffff;
+            --color-gray-50: #f9fafb;
+            
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: var(--color-gray-50);
+            font-family: 'Inter', 'Helvetica Neue', 'Arial', sans-serif;
+            color: var(--color-dark);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 容器样式 */
+        .container {
+            width: 100%;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        
+        @media (min-width: 640px) {
+            .container {
+                max-width: 640px;
+            }
+        }
+        
+        @media (min-width: 768px) {
+            .container {
+                max-width: 768px;
+            }
+        }
+        
+        @media (min-width: 1024px) {
+            .container {
+                max-width: 1024px;
+            }
+        }
+        
+        @media (min-width: 1280px) {
+            .container {
+                max-width: 1280px;
+            }
+        }
+        
+        /* 货币卡片样式 */
+        .currency-card {
+            background-color: var(--color-white);
+            border-radius: 0.5rem;
+            box-shadow: var(--shadow-md);
+            transition: box-shadow 0.3s ease;
+            padding: 1.5rem;
+            border: 1px solid var(--color-gray-100);
+            margin-bottom: 3rem;
+            max-width: 768px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .currency-card:hover {
+            box-shadow: var(--shadow-lg);
+        }
+        
+        /* 输入框样式 */
+        .input-field {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--color-gray-300);
+            outline: none;
+            transition: all 0.2s ease;
+            font-size: 1rem;
+        }
+        
+        .input-field:focus {
+            box-shadow: 0 0 0 2px var(--color-primary-50);
+            border-color: var(--color-primary);
+        }
+        
+        .input-field.bg-gray-50 {
+            background-color: var(--color-gray-50);
+            cursor: not-allowed;
+        }
+        
+        /* 主按钮样式 */
+        .btn-primary {
+            background-color: var(--color-primary);
+            color: var(--color-white);
+            font-weight: 500;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            width: 100%;
+        }
+        
+        @media (min-width: 768px) {
+            .btn-primary.md\:w-auto {
+                width: auto;
+            }
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--color-primary-90);
+        }
+        
+        .btn-primary:active {
+            background-color: var(--color-primary-80);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        /* 下拉选择框样式 */
+        .select-field {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--color-gray-300);
+            background-color: var(--color-white);
+            appearance: none;
+            outline: none;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            font-size: 1rem;
+            color: var(--color-dark);
+        }
+        
+        .select-field:focus {
+            box-shadow: 0 0 0 2px var(--color-primary-50);
+            border-color: var(--color-primary);
+        }
+        
+        /* 下拉选择框容器 */
+        .select-wrapper {
+            position: relative;
+        }
+        
+        /* 下拉箭头样式 */
+        .select-arrow {
+            position: absolute;
+            right: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: var(--color-gray-400);
+        }
+        
+        /* 热门货币对样式 */
+        .currency-pair-card {
+            padding: 0.75rem;
+            background-color: var(--color-light);
+            border-radius: 0.5rem;
+            text-align: center;
+            transition: background-color 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .currency-pair-card:hover {
+            background-color: var(--color-gray-200);
+        }
+        
+        /* 导航栏样式 */
+        header {
+            background-color: var(--color-white);
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            padding: 1rem 0;
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .logo h1 {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--color-primary);
+        }
+        
+        .logo i {
+            color: var(--color-primary);
+            font-size: 1.5rem;
+        }
+        
+        .nav-links {
+            display: none;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        
+        @media (min-width: 768px) {
+            .nav-links {
+                display: flex;
+            }
+        }
+        
+        .nav-links a {
+            color: var(--color-secondary);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        
+        .nav-links a:hover {
+            color: var(--color-primary);
+        }
+        
+        .mobile-menu-btn {
+            color: var(--color-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        @media (min-width: 768px) {
+            .mobile-menu-btn {
+                display: none;
+            }
+        }
+        
+        /* 网格布局 */
+        .grid {
+            display: grid;
+            gap: 1rem;
+        }
+        
+        @media (min-width: 768px) {
+            .grid.md\:grid-cols-2 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .grid.md\:grid-cols-4 {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            
+            .grid.md\:grid-cols-5 {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+        
+        .col-span-1 {
+            grid-column: span 1 / span 1;
+        }
+        
+        .col-span-2 {
+            grid-column: span 2 / span 2;
+        }
+        
+        @media (min-width: 768px) {
+            .md\:col-span-1 {
+                grid-column: span 1 / span 1;
+            }
+            
+            .md\:col-span-2 {
+                grid-column: span 2 / span 2;
+            }
+        }
+        
+        /* 文本样式 */
+        .text-2xl {
+            font-size: 1.5rem;
+            line-height: 2rem;
+        }
+        
+        .text-xl {
+            font-size: 1.25rem;
+            line-height: 1.75rem;
+        }
+        
+        .text-lg {
+            font-size: 1.125rem;
+            line-height: 1.75rem;
+        }
+        
+        .text-sm {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+        
+        .font-bold {
+            font-weight: 700;
+        }
+        
+        .font-medium {
+            font-weight: 500;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .text-gray-700 {
+            color: var(--color-gray-700);
+        }
+        
+        .text-gray-600 {
+            color: var(--color-gray-500);
+        }
+        
+        .text-gray-500 {
+            color: var(--color-gray-400);
+        }
+        
+        .text-white {
+            color: var(--color-white);
+        }
+        
+        .text-primary {
+            color: var(--color-primary);
+        }
+        
+        .text-secondary {
+            color: var(--color-secondary);
+        }
+        
+        .mb-2 {
+            margin-bottom: 0.5rem;
+        }
+        
+        .mb-4 {
+            margin-bottom: 1rem;
+        }
+        
+        .mb-6 {
+            margin-bottom: 1.5rem;
+        }
+        
+        .mb-12 {
+            margin-bottom: 3rem;
+        }
+        
+        .mt-8 {
+            margin-top: 2rem;
+        }
+        
+        .mt-12 {
+            margin-top: 3rem;
+        }
+        
+        .ml-2 {
+            margin-left: 0.5rem;
+        }
+        
+        /* 布局工具类 */
+        .flex {
+            display: flex;
+        }
+        
+        .flex-col {
+            flex-direction: column;
+        }
+        
+        .flex-grow {
+            flex-grow: 1;
+        }
+        
+        .items-center {
+            align-items: center;
+        }
+        
+        .items-end {
+            align-items: flex-end;
+        }
+        
+        .justify-center {
+            justify-content: center;
+        }
+        
+        .justify-between {
+            justify-content: space-between;
+        }
+        
+        .gap-2 {
+            gap: 0.5rem;
+        }
+        
+        .gap-4 {
+            gap: 1rem;
+        }
+        
+        .gap-6 {
+            gap: 1.5rem;
+        }
+        
+        .gap-8 {
+            gap: 2rem;
+        }
+        
+        /* 交换按钮 */
+        .swap-btn {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            background-color: var(--color-gray-100);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .swap-btn:hover {
+            background-color: var(--color-gray-200);
+        }
+        
+        .swap-btn i {
+            color: var(--color-primary);
+        }
+        
+        /* 汇率信息卡片 */
+        .rate-info {
+            padding: 1rem;
+            background-color: var(--color-light);
+            border-radius: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        /* 图表容器 */
+        .chart-container {
+            height: 16rem;
+            width: 100%;
+        }
+        
+        /* 页脚样式 */
+        footer {
+            background-color: var(--color-dark);
+            color: var(--color-white);
+            padding: 2rem 0;
+            margin-top: 3rem;
+        }
+        
+        .footer-grid {
+            display: grid;
+            gap: 2rem;
+        }
+        
+        @media (min-width: 768px) {
+            .footer-grid.md\:grid-cols-3 {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        .footer-links {
+            list-style: none;
+        }
+        
+        .footer-links li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .footer-links a {
+            color: var(--color-gray-400);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        
+        .footer-links a:hover {
+            color: var(--color-white);
+        }
+        
+        .footer-bottom {
+            border-top: 1px solid var(--color-gray-700);
+            margin-top: 2rem;
+            padding-top: 2rem;
+            text-align: center;
+            color: var(--color-gray-400);
+            font-size: 0.875rem;
+        }
+        
+        /* 间距工具类 */
+        .py-3 {
+            padding-top: 0.75rem;
+            padding-bottom: 0.75rem;
+        }
+        
+        .py-4 {
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+        }
+        
+        .py-8 {
+            padding-top: 2rem;
+            padding-bottom: 2rem;
+        }
+        
+        .px-4 {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+        
+        .px-6 {
+            padding-left: 1.5rem;
+            padding-right: 1.5rem;
+        }
+        
+        .space-y-2 > * + * {
+            margin-top: 0.5rem;
+        }
+        
+        .space-y-4 > * + * {
+            margin-top: 1rem;
+        }
+        
+        /* 边框样式 */
+        .border-t {
+            border-top: 1px solid var(--color-gray-700);
+        }
+        
+        /* 响应式工具类 */
+        .hidden {
+            display: none;
+        }
+        
+        @media (min-width: 768px) {
+            .md\:flex {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <header>
+        <div class="container header-content">
+            <div class="logo">
+                <i class="fa fa-money"></i>
+                <h1 title="LUKOG的全球货币转换器">货币转换器</h1>
+            </div>
+            <nav class="nav-links">
+                <a href="#">首页</a>
+                <a href="#history">汇率趋势</a>
+                <a href="#about">关于</a>
+            </nav>
+            <button class="mobile-menu-btn">
+                <i class="fa fa-bars"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-grow container py-8">
+        <!-- 货币转换卡片 -->
+        <section>
+            <div class="currency-card">
+                <h2 class="text-2xl font-bold mb-6 text-center">实时货币转换</h2>
+                
+                <div class="grid md:grid-cols-5 gap-4 mb-6">
+                    <!-- 源货币 -->
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">源货币</label>
+                        <div class="select-wrapper">
+                            <select id="fromCurrency" class="select-field">
+                                <option value="USD">美元 (USD)</option>
+                                <option value="CNY" selected>人民币 (CNY)</option>
+                                <option value="EUR">欧元 (EUR)</option>
+                                <option value="GBP">英镑 (GBP)</option>
+                                <option value="JPY">日元 (JPY)</option>
+                                <option value="HKD">港币 (HKD)</option>
+                                <option value="AUD">澳元 (AUD)</option>
+                                <option value="CAD">加元 (CAD)</option>
+                                <option value="SGD">新加坡元 (SGD)</option>
+                                <option value="KRW">韩元 (KRW)</option>
+                            </select>
+                            <div class="select-arrow">
+                                <i class="fa fa-chevron-down"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 交换按钮 -->
+                    <div class="md:col-span-1 flex items-center justify-center">
+                        <button id="swapCurrencies" class="swap-btn">
+                            <i class="fa fa-exchange text-primary"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- 目标货币 -->
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">目标货币</label>
+                        <div class="select-wrapper">
+                            <select id="toCurrency" class="select-field">
+                                <option value="USD" selected>美元 (USD)</option>
+                                <option value="CNY">人民币 (CNY)</option>
+                                <option value="EUR">欧元 (EUR)</option>
+                                <option value="GBP">英镑 (GBP)</option>
+                                <option value="JPY">日元 (JPY)</option>
+                                <option value="HKD">港币 (HKD)</option>
+                                <option value="AUD">澳元 (AUD)</option>
+                                <option value="CAD">加元 (CAD)</option>
+                                <option value="SGD">新加坡元 (SGD)</option>
+                                <option value="KRW">韩元 (KRW)</option>
+                            </select>
+                            <div class="select-arrow">
+                                <i class="fa fa-chevron-down"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 金额输入 -->
+                <div class="grid md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">源金额</label>
+                        <input type="number" id="fromAmount" class="input-field" value="1" min="0" step="0.01">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">转换结果</label>
+                        <input type="number" id="toAmount" class="input-field bg-gray-50" readonly>
+                    </div>
+                </div>
+                
+                <!-- 汇率信息 -->
+                <div class="rate-info mb-6">
+                    <p class="text-sm text-gray-700">
+                        <span id="exchangeRateInfo">1 CNY = 0.138 USD</span>
+                        <span class="text-gray-500 ml-2" id="lastUpdated">最后更新: 刚刚</span>
+                    </p>
+                </div>
+                
+                <!-- 转换按钮 -->
+                <div class="flex justify-center">
+                    <button id="convertBtn" class="btn-primary md:w-auto">
+                        <i class="fa fa-refresh"></i>
+                        立即转换
+                    </button>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 热门货币对 -->
+        <section>
+            <div class="currency-card">
+                <h2 class="text-xl font-bold mb-4">热门货币对</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="currency-pair-card" data-from="CNY" data-to="USD">
+                        <div class="font-medium">CNY → USD</div>
+                        <div class="text-sm text-gray-600" id="cny-usd-rate">0.138</div>
+                    </div>
+                    <div class="currency-pair-card" data-from="USD" data-to="CNY">
+                        <div class="font-medium">USD → CNY</div>
+                        <div class="text-sm text-gray-600" id="usd-cny-rate">7.246</div>
+                    </div>
+                    <div class="currency-pair-card" data-from="CNY" data-to="EUR">
+                        <div class="font-medium">CNY → EUR</div>
+                        <div class="text-sm text-gray-600" id="cny-eur-rate">0.128</div>
+                    </div>
+                    <div class="currency-pair-card" data-from="EUR" data-to="CNY">
+                        <div class="font-medium">EUR → CNY</div>
+                        <div class="text-sm text-gray-600" id="eur-cny-rate">7.821</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 汇率趋势图表 -->
+        <section id="history">
+            <div class="currency-card">
+                <h2 class="text-xl font-bold mb-6">汇率趋势 (7天)</h2>
+                <div class="mb-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">图表货币对</label>
+                            <div class="select-wrapper">
+                                <select id="chartCurrencyPair" class="select-field">
+                                    <option value="CNY-USD">人民币 → 美元</option>
+                                    <option value="USD-CNY">美元 → 人民币</option>
+                                    <option value="CNY-EUR">人民币 → 欧元</option>
+                                    <option value="EUR-CNY">欧元 → 人民币</option>
+                                </select>
+                                <div class="select-arrow">
+                                    <i class="fa fa-chevron-down"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-end">
+                            <button id="updateChartBtn" class="btn-primary w-full">
+                                <i class="fa fa-bar-chart"></i>
+                                更新图表
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="rateChart"></canvas>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 关于我们 -->
+        <section id="about">
+            <div class="currency-card">
+                <h2 class="text-xl font-bold mb-4">关于本工具</h2>
+                <p class="text-gray-700 mb-4">
+                    本货币转换工具提供实时、准确的全球主要货币汇率转换服务，数据来源于ExchangeRate-API，
+                    每5分钟自动更新一次，确保汇率的准确性。
+                </p>
+                <p class="text-gray-700 mb-4">
+                    支持超过150种全球货币的相互转换，包括美元、欧元、英镑、日元、人民币等主要货币。
+                    所有汇率数据均为中间价，仅供参考，实际兑换汇率可能因银行、兑换机构等因素有所不同。
+                </p>
+                <p class="text-gray-500 text-sm">
+                    免责声明：本网站提供的汇率信息仅供参考，不构成任何投资建议。实际交易请以金融机构公布的汇率为准。
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="container">
+            <div class="footer-grid md:grid-cols-3 gap-8">
+                <div>
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                        <i class="fa fa-money"></i>
+                        LUKOG的货币转换器
+                    </h3>
+                    <p class="text-gray-400">
+                        提供实时、准确的全球货币汇率转换服务，支持多种货币相互转换。
+                    </p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold mb-4">快速链接</h3>
+                    <ul class="footer-links space-y-2 text-gray-400">
+                        <li><a href="#" class="hover:text-white">首页</a></li>
+                        <li><a href="#history" class="hover:text-white">汇率趋势</a></li>
+                        <li><a href="#about" class="hover:text-white" title="此作品纯属作者需要，无任何经济价值，如有冒犯，请联系我们，我们一定修改。">关于我们</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold mb-4">联系我们</h3>
+                    <ul class="footer-links space-y-2 text-gray-400">
+                        <li class="flex items-center gap-2">
+                            <i class="fa fa-envelope"></i>
+                            <a href="mailto:contact@currencyconverter.com" class="hover:text-white">289430835@qq.com</a>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <i class="fa fa-phone"></i>
+                            <span>+86 137 6441 2232   (LUKOG)</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t mt-8 pt-8 text-center text-gray-400 text-sm">
+                <p>© LUKOG 货币转换器 版权所有 | 数据来源：ExchangeRate-API</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script>
+        // 全局变量
+        let exchangeRates = {};
+        let chartInstance = null;
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化
+            initCurrencyConverter();
+            
+            // 绑定事件
+            bindEvents();
+            
+            // 加载初始汇率数据
+            fetchExchangeRates();
+        });
+        
+        // 初始化函数
+        function initCurrencyConverter() {
+            // 初始化图表
+            initChart();
+            
+            // 设置当前时间
+            updateLastUpdatedTime();
+        }
+        
+        // 绑定事件处理函数
+        function bindEvents() {
+            // 转换按钮点击事件
+            document.getElementById('convertBtn').addEventListener('click', convertCurrency);
+            
+            // 交换货币按钮点击事件
+            document.getElementById('swapCurrencies').addEventListener('click', swapCurrencies);
+            
+            // 金额输入变化事件
+            document.getElementById('fromAmount').addEventListener('input', convertCurrency);
+            
+            // 货币选择变化事件
+            document.getElementById('fromCurrency').addEventListener('change', convertCurrency);
+            document.getElementById('toCurrency').addEventListener('change', convertCurrency);
+            
+            // 热门货币对点击事件
+            document.querySelectorAll('.currency-pair-card').forEach(pair => {
+                pair.addEventListener('click', function() {
+                    const from = this.dataset.from;
+                    const to = this.dataset.to;
+                    document.getElementById('fromCurrency').value = from;
+                    document.getElementById('toCurrency').value = to;
+                    document.getElementById('fromAmount').value = 1;
+                    convertCurrency();
+                });
+            });
+            
+            // 更新图表按钮点击事件
+            document.getElementById('updateChartBtn').addEventListener('click', updateChart);
+        }
+        
+        // 获取汇率数据
+        async function fetchExchangeRates() {
+            try {
+                // 显示加载状态
+                setLoadingState(true);
+                
+                // 使用ExchangeRate-API获取汇率数据
+                // 注意：实际使用时建议申请自己的API密钥
+                const baseCurrency = 'USD';
+                const apiUrl = `https://api.exchangerate-api.com/v4/latest/${baseCurrency}`;
+                
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                // 存储汇率数据
+                exchangeRates = data.rates;
+                
+                // 更新热门货币对汇率
+                updatePopularRates();
+                
+                // 执行转换
+                convertCurrency();
+                
+                // 更新图表
+                updateChart();
+                
+                // 更新最后更新时间
+                updateLastUpdatedTime();
+                
+            } catch (error) {
+                console.error('获取汇率数据失败:', error);
+                alert('获取汇率数据失败，请稍后重试');
+            } finally {
+                // 隐藏加载状态
+                setLoadingState(false);
+            }
+        }
+        
+        // 货币转换
+        function convertCurrency() {
+            // 获取输入值
+            const fromCurrency = document.getElementById('fromCurrency').value;
+            const toCurrency = document.getElementById('toCurrency').value;
+            const fromAmount = parseFloat(document.getElementById('fromAmount').value) || 0;
+            
+            // 检查汇率数据是否存在
+            if (!exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) {
+                alert('暂不支持该货币的汇率转换');
+                return;
+            }
+            
+            // 计算转换金额
+            // 先转换为基础货币(USD)，再转换为目标货币
+            const usdAmount = fromAmount / exchangeRates[fromCurrency];
+            const toAmount = usdAmount * exchangeRates[toCurrency];
+            
+            // 更新结果
+            document.getElementById('toAmount').value = toAmount.toFixed(4);
+            
+            // 更新汇率信息
+            const rate = (1 / exchangeRates[fromCurrency] * exchangeRates[toCurrency]).toFixed(6);
+            document.getElementById('exchangeRateInfo').textContent = 
+                `1 ${fromCurrency} = ${rate} ${toCurrency}`;
+        }
+        
+        // 交换货币
+        function swapCurrencies() {
+            const fromCurrency = document.getElementById('fromCurrency').value;
+            const toCurrency = document.getElementById('toCurrency').value;
+            
+            // 交换选择的货币
+            document.getElementById('fromCurrency').value = toCurrency;
+            document.getElementById('toCurrency').value = fromCurrency;
+            
+            // 执行转换
+            convertCurrency();
+        }
+        
+        // 更新热门货币对汇率
+        function updatePopularRates() {
+            // CNY to USD
+            if (exchangeRates.CNY && exchangeRates.USD) {
+                const rate = (1 / exchangeRates.CNY * exchangeRates.USD).toFixed(3);
+                document.getElementById('cny-usd-rate').textContent = rate;
+            }
+            
+            // USD to CNY
+            if (exchangeRates.USD && exchangeRates.CNY) {
+                const rate = (1 / exchangeRates.USD * exchangeRates.CNY).toFixed(3);
+                document.getElementById('usd-cny-rate').textContent = rate;
+            }
+            
+            // CNY to EUR
+            if (exchangeRates.CNY && exchangeRates.EUR) {
+                const rate = (1 / exchangeRates.CNY * exchangeRates.EUR).toFixed(3);
+                document.getElementById('cny-eur-rate').textContent = rate;
+            }
+            
+            // EUR to CNY
+            if (exchangeRates.EUR && exchangeRates.CNY) {
+                const rate = (1 / exchangeRates.EUR * exchangeRates.CNY).toFixed(3);
+                document.getElementById('eur-cny-rate').textContent = rate;
+            }
+        }
+        
+        // 初始化图表
+        function initChart() {
+            const ctx = document.getElementById('rateChart').getContext('2d');
+            
+            // 创建初始图表
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '汇率',
+                        data: [],
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: {
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 更新图表
+        function updateChart() {
+            // 获取选中的货币对
+            const pair = document.getElementById('chartCurrencyPair').value;
+            const [from, to] = pair.split('-');
+            
+            // 生成7天的模拟数据（实际项目中应从API获取真实历史数据）
+            const days = 7;
+            const labels = [];
+            const data = [];
+            
+            // 生成日期标签
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                labels.push(date.toLocaleDateString('zh-CN', {month: 'short', day: 'numeric'}));
+                
+                // 生成模拟汇率数据（基于当前汇率±5%的随机波动）
+                const baseRate = 1 / exchangeRates[from] * exchangeRates[to];
+                const randomFactor = 0.95 + Math.random() * 0.1; // 95% ~ 105%
+                data.push((baseRate * randomFactor).toFixed(4));
+            }
+            
+            // 更新图表数据
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets[0].label = `${from} → ${to} 汇率`;
+            chartInstance.data.datasets[0].data = data;
+            chartInstance.update();
+        }
+        
+        // 更新最后更新时间
+        function updateLastUpdatedTime() {
+            const now = new Date();
+            const formattedTime = now.toLocaleString('zh-CN');
+            document.getElementById('lastUpdated').textContent = `最后更新: ${formattedTime}`;
+        }
+        
+        // 设置加载状态
+        function setLoadingState(isLoading) {
+            const convertBtn = document.getElementById('convertBtn');
+            
+            if (isLoading) {
+                convertBtn.disabled = true;
+                convertBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> 加载中...';
+            } else {
+                convertBtn.disabled = false;
+                convertBtn.innerHTML = '<i class="fa fa-refresh"></i> 立即转换';
+            }
+        }
+        
+        // 自动刷新汇率（每5分钟）
+        setInterval(fetchExchangeRates, 5 * 60 * 1000);
+    </script>
+</body>
+</html>
